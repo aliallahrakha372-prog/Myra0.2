@@ -1,0 +1,313 @@
+
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070b18">
+<title>MYRA AI</title>
+<style>
+:root{--cyan:#38e7ff;--purple:#a879ff}
+*{box-sizing:border-box}
+body{
+ margin:0;padding:18px;min-height:100vh;
+ background:radial-gradient(circle at 50% 10%,#1a3154,#070b18 55%,#03050c);
+ color:#effaff;font-family:system-ui,sans-serif;
+ display:flex;justify-content:center;
+}
+main{width:min(650px,100%);text-align:center}
+h1{font-size:clamp(48px,12vw,68px);letter-spacing:10px;
+ color:var(--cyan);text-shadow:0 0 22px #38e7ff88;margin:5px}
+.sub{color:#9aacc6;letter-spacing:2px;font-size:12px}
+.orb{
+ width:155px;height:155px;border:2px solid var(--cyan);
+ border-radius:50%;margin:25px auto;display:grid;
+ place-items:center;box-shadow:0 0 30px #38e7ff66;
+ animation:pulse 2s infinite;
+}
+.orb span{font-size:65px;color:var(--cyan)}
+@keyframes pulse{50%{box-shadow:0 0 45px #38e7ff}}
+.panel{
+ background:#101a2ddd;border:1px solid #38e7ff55;
+ border-radius:18px;padding:17px;margin:13px 0;
+ box-shadow:0 8px 28px #0005;
+}
+#status{color:#68f5bd;font-size:13px}
+#reply{min-height:65px;font-size:18px;line-height:1.9;white-space:pre-wrap}
+button,input{font:inherit}
+button{
+ border:1px solid var(--cyan);
+ background:linear-gradient(120deg,#102a40,#20183d);
+ color:white;border-radius:13px;padding:13px 16px;
+ margin:5px;cursor:pointer;
+}
+.primary{background:linear-gradient(120deg,#087c98,#593a9c);font-weight:700}
+input{
+ width:100%;background:#080f20;color:white;
+ border:1px solid #46617f;border-radius:10px;
+ padding:13px;margin:7px 0;
+}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button{flex:1;min-width:120px}
+.small{font-size:12px;color:#9aacc6;line-height:1.8}
+</style>
+</head>
+<body>
+<main>
+
+<div class="sub">PERSONAL VOICE ASSISTANT</div>
+<h1>MYRA</h1>
+<div class="sub">GOOGLE GEMINI AI · SYSTEM ONLINE</div>
+
+<div class="orb"><span>◉</span></div>
+
+<section class="panel">
+ <div id="status">SYSTEM STARTING...</div>
+ <p id="reply" dir="auto">السلام علیکم علی! میں مائرا ہوں۔ میں آپ کی کیا مدد کر سکتی ہوں؟</p>
+ <button class="primary" id="start">START MYRA</button>
+ <button id="mic">🎙 مجھ سے بات کریں</button>
+ <button id="repeat">🔊 دوبارہ سنیں</button>
+</section>
+
+<section class="panel">
+ <h3>MYRA API SETTINGS</h3>
+ <input id="key" type="password" placeholder="Google Gemini API Key">
+ <button id="save">🔐 Save API Key</button>
+ <button id="remove">Remove Key</button>
+ <p class="small">Key آپ کے اسی Browser کے Local Storage میں محفوظ ہوگی۔</p>
+</section>
+
+<section class="panel">
+ <input id="message" dir="auto" placeholder="علی، اپنا سوال یہاں لکھیں">
+ <button id="send">پیغام بھیجیں</button>
+</section>
+
+<section class="panel">
+ <div class="row">
+  <button id="google">🌐 Google</button>
+  <button id="youtube">▶ YouTube</button>
+  <button id="search">🔎 Internet Search</button>
+  <button id="time">🕒 وقت</button>
+ </div>
+</section>
+
+<p class="small">
+MYRA AI · GEMINI POWERED<br>
+مائیک اور آواز کی سہولت Browser پر منحصر ہے۔
+</p>
+
+</main>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+
+const MODEL="gemini-2.5-flash";
+let history=[];
+let lastReply="السلام علیکم علی! میں مائرا ہوں۔";
+let active=false;
+let busy=false;
+
+const Recognition=
+window.SpeechRecognition||window.webkitSpeechRecognition;
+
+function status(t,color="#68f5bd"){
+ $("status").textContent=t;
+ $("status").style.color=color;
+}
+
+function speak(text){
+ lastReply=text;
+ $("reply").textContent=text;
+
+ if(!("speechSynthesis" in window))return;
+
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(text);
+ u.lang="ur-PK";
+ u.rate=.88;
+
+ const voice=speechSynthesis.getVoices()
+ .find(v=>v.lang.toLowerCase().startsWith("ur"));
+
+ if(voice)u.voice=voice;
+
+ u.onstart=()=>status("MYRA بول رہی ہے...");
+ u.onend=()=>status("SYSTEM ONLINE · تیار ہوں");
+
+ speechSynthesis.speak(u);
+}
+
+// Load saved key
+const saved=localStorage.getItem("MYRA_GEMINI_KEY");
+if(saved){
+ $("key").value=saved;
+ status("SAVED API KEY FOUND");
+}
+
+// Save API Key
+$("save").onclick=()=>{
+ const key=$("key").value.trim();
+
+ if(!key){
+  status("پہلے API Key ڈالیں","#ffbd69");
+  return;
+ }
+
+ localStorage.setItem("MYRA_GEMINI_KEY",key);
+ speak("علی، آپ کی API Key محفوظ ہو گئی ہے۔");
+};
+
+// Remove key
+$("remove").onclick=()=>{
+ localStorage.removeItem("MYRA_GEMINI_KEY");
+ $("key").value="";
+ active=false;
+ status("API KEY REMOVED","#ffbd69");
+};
+
+// Start
+$("start").onclick=()=>{
+ const key=localStorage.getItem("MYRA_GEMINI_KEY");
+
+ if(!key){
+  status("پہلے API Key محفوظ کریں","#ffbd69");
+  return;
+ }
+
+ active=true;
+ speak("السلام علیکم علی! میں مائرا ہوں۔ بتائیے میں آپ کی کیا مدد کر سکتی ہوں؟");
+};
+
+// Browser links
+function openSite(url){
+ window.open(url,"_blank");
+}
+
+$("google").onclick=()=>openSite("https://www.google.com/");
+$("youtube").onclick=()=>openSite("https://www.youtube.com/");
+
+$("search").onclick=()=>{
+ const q=prompt("علی، کیا سرچ کرنا ہے؟");
+ if(q)openSite("https://www.google.com/search?q="+encodeURIComponent(q));
+};
+
+$("time").onclick=()=>{
+ speak("علی، ابھی وقت ہے "+
+ new Date().toLocaleTimeString("ur-PK",{
+ hour:"numeric",minute:"2-digit"
+ }));
+};
+
+// Gemini AI
+async function askAI(text){
+ if(!text.trim()||busy)return;
+
+ if(!active){
+  speak("علی، پہلے MYRA اسٹارٹ کریں۔");
+  return;
+ }
+
+ const q=text.trim();
+ busy=true;
+ history.push({role:"user",parts:[{text:q}]});
+
+ status("MYRA سوچ رہی ہے...","#38e7ff");
+ $("reply").textContent="جواب تیار ہو رہا ہے...";
+
+ try{
+  const key=localStorage.getItem("MYRA_GEMINI_KEY");
+
+  const response=await fetch(
+   "https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent",
+   {
+    method:"POST",
+    headers:{
+     "Content-Type":"application/json",
+     "x-goog-api-key":key
+    },
+    body:JSON.stringify({
+     systemInstruction:{
+      parts:[{
+       text:"تمہارا نام MYRA ہے۔ تم علی کی ذاتی اردو AI اسسٹنٹ ہو۔ دوستانہ اور آسان اردو میں جواب دو۔ علی کو نام سے مخاطب کرو۔ تازہ معلومات کے لیے اگر دستیاب ہو تو ویب سرچ استعمال کرو۔"
+      }]
+     },
+     contents:history.slice(-12),
+     generationConfig:{
+      temperature:0.7,
+      maxOutputTokens:1000
+     }
+    })
+   }
+  );
+
+  const data=await response.json();
+
+  if(!response.ok){
+   throw new Error(data.error?.message||"Gemini API Error");
+  }
+
+  const answer=data.candidates?.[0]?.content?.parts
+   ?.map(p=>p.text||"").join("\n");
+
+  if(!answer)throw new Error("جواب نہیں ملا");
+
+  history.push({role:"model",parts:[{text:answer}]});
+  speak(answer);
+
+ }catch(error){
+  history.pop();
+  speak("علی، معذرت۔ "+error.message);
+  status("CONNECTION ERROR","#ffbd69");
+ }finally{
+  busy=false;
+ }
+}
+
+$("send").onclick=()=>{
+ const text=$("message").value.trim();
+ $("message").value="";
+ askAI(text);
+};
+
+$("message").addEventListener("keydown",e=>{
+ if(e.key==="Enter")$("send").click();
+});
+
+$("repeat").onclick=()=>speak(lastReply);
+
+// Voice recognition
+$("mic").onclick=()=>{
+ if(!active){
+  speak("علی، پہلے MYRA اسٹارٹ کریں۔");
+  return;
+ }
+
+ if(!Recognition){
+  speak("اس Browser میں وائس ریکگنیشن دستیاب نہیں۔");
+  return;
+ }
+
+ const r=new Recognition();
+ r.lang="ur-PK";
+ r.interimResults=false;
+ r.maxAlternatives=1;
+
+ r.onstart=()=>status("علی، میں سن رہی ہوں...","#38e7ff");
+
+ r.onresult=e=>{
+  const text=e.results[0][0].transcript;
+  $("message").value=text;
+  askAI(text);
+ };
+
+ r.onerror=()=>status("مائیک کی اجازت یا Internet چیک کریں","#ffbd69");
+
+ try{r.start();}
+ catch(e){status("مائیک شروع نہیں ہوا","#ffbd69");}
+};
+
+})();
+</script>
+</body>
+</html>
